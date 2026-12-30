@@ -26,7 +26,7 @@ DOMAINS = ("orders",)  # each has a project in every environment
 
 ENVIRONMENTS = ("dev", "staging", "prod")
 FOLDERS = (*ENVIRONMENTS, "images")
-# Nothing else may be in this repository. Argo CD will apply whatever is in the folders, and people run
+# Nothing else may be in this repository. Argo CD applies whatever is in the folders, and people run
 # scripts/ with their own login, so a file with a surprising name could do harm unread.
 FILES = {
     ".github/workflows/check.yml", ".gitignore", "CITATION.cff", "LICENSE", "NOTICE", "README.md",
@@ -44,7 +44,7 @@ def allowed():
     """Every grant that may exist: folder, name, target, role, who. Nothing else passes.
 
     Config Connector cannot edit a grant, so a grant that changes here needs a new name too.
-    platform-management will look for the machine grants by name when it installs a cluster.
+    platform-management looks for the machine grants by name when it installs a cluster.
     """
     registry = ("artifactregistry", "ArtifactRegistryRepository", REGISTRY)
     for env in ENVIRONMENTS:

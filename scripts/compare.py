@@ -9,18 +9,24 @@ these files. FILE is a private list of the access that is written down somewhere
 line, exactly as this script prints it. A line that starts with # is a note. Keep FILE and this
 script's output out of public places: they name people and list live access.
 
-Exit 0: the same. Exit 1: something differs. Exit 2: could not read everything, so no answer.
+Exit 0: the same. Exit 1: something differs. Exit 2: could not read everything, or crashed, so no answer.
 """
 import argparse
 import io
 import json
 import subprocess
 import sys
+import tempfile
+import traceback
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # check.py allows nothing else in this folder, saved bytecode included
-import check  # noqa: E402
-from check import DOMAINS, ENVIRONMENTS, MANAGEMENT, NUMBER, POOL, PREFIX, PUBLISHER, REGISTRY, ROOT  # noqa: E402
+try:
+    import check
+    from check import DOMAINS, ENVIRONMENTS, MANAGEMENT, NUMBER, POOL, PREFIX, PUBLISHER, REGISTRY, ROOT
+except Exception as error:  # most likely PyYAML is not installed. Python would exit 1, "something differs"
+    print(f"STOP, no answer: could not load check.py ({error!r})", file=sys.stderr)
+    raise SystemExit(2)
 
 # Google runs these accounts itself and gives each one role, in its own project. N is the project's
 # number. Another role, or another project's number, is reported like any other access.
@@ -237,11 +243,12 @@ def self_test():
         assert rule_differences([{**good, **wrong}], rule), wrong
     assert rule_differences([], rule) and rule_differences([good, good], rule)
     whole_run(wanted, good)
+    crashes()
     print("The comparison notices every made-up difference.")
 
 
 def whole_run(wanted, rule):
-    """Run everything against made-up answers from Google, and check the exit code each time."""
+    """Run everything against made-up answers from Google, and check the exit code and the listed changes."""
     global gcloud
     real, run, output = gcloud, subprocess.run, sys.stdout
 
@@ -249,6 +256,11 @@ def whole_run(wanted, rule):
         return {"bindings": [{"role": role, "members": [who]} for where, role, who, _ in wanted if where == place]}
 
     projects = [f"{PREFIX}-{env}-{part}" for env in ENVIRONMENTS for part in ("platform", *DOMAINS)]
+    entry = {"timestamp": "2026-01-02T03:04:05.6Z", "protoPayload": {
+        "methodName": "made.up.SetIamPolicy", "resourceName": REGISTRY,
+        "authenticationInfo": {"principalEmail": "someone@example.com"}}}
+    refused = {**entry, "protoPayload": {**entry["protoPayload"], "status": {"code": 7}}}
+    row = "\n  2026-01-02T03:04  SetIamPolicy  someone@example.com  workloads"
     # The first line whose words are all in the command gives the answer.
     answers = [
         ("projects describe", {"parent": {"type": "folder", "id": "1"}}),
@@ -263,6 +275,7 @@ def whole_run(wanted, rule):
         ("providers list", [{"name": "bootstrap", "disabled": True}]),
         ("workload-identity-pools list", [{"name": "x/" + IMAGES, "state": "ACTIVE"}, {"name": "x/other"}]),
         ("workload-identity-pools get-iam-policy", {}),
+        (f"logging read {CHANGES} --freshness=30d --project={MANAGEMENT}", [entry, entry, refused]),
         ("", []),
     ]
     known = {f'{POOLS}/other  login  {{"disabled": true, "name": "bootstrap"}}', f'{POOLS}/other  login  {{"name": "x/other"}}'}
@@ -307,7 +320,7 @@ def whole_run(wanted, rule):
     ):
         def gcloud(*args):
             return next(answer for words, answer in (*different, *answers) if words in " ".join(args))
-        sys.stdout = sys.stderr = io.StringIO()
+        printed = sys.stdout = sys.stderr = io.StringIO()
         try:
             result = main(listed)
         except SystemExit as error:
@@ -315,6 +328,7 @@ def whole_run(wanted, rule):
         finally:
             sys.stdout, sys.stderr = output, sys.__stderr__
         assert result == code, f"{title}: exit {result}"
+        assert code == 2 or f": 2{row}{row}  (refused)\n" in printed.getvalue(), f"{title}: the changes are not listed"
     gcloud = real
     for text, code in (("", 0), ("null", 0), ("not JSON", 0), ("[]", 1)):
         subprocess.run = lambda *_, **__: subprocess.CompletedProcess([], code, text, "")
@@ -329,6 +343,17 @@ def whole_run(wanted, rule):
             subprocess.run, sys.stderr = run, sys.__stderr__
 
 
+def crashes():
+    """Crash a copy of this script while it loads and while it runs. Neither copy gets as far as gcloud."""
+    crash = "raise RuntimeError('made up')"
+    for broken in (crash, "def problems(_): " + crash):
+        with tempfile.TemporaryDirectory() as temporary:
+            for name, more in (("compare.py", ""), ("check.py", "\n" + broken)):
+                (Path(temporary) / name).write_text((ROOT / "scripts" / name).read_text() + more)
+            done = subprocess.run([sys.executable, Path(temporary) / "compare.py"], capture_output=True, text=True)
+        assert done.returncode == 2 and "no answer" in done.stderr and "made up" in done.stderr, done
+
+
 def main(known):
     try:
         return int(bool(compare(known)))
@@ -336,7 +361,7 @@ def main(known):
         stop(f"Google's answer was not as expected ({error!r})")
 
 
-if __name__ == "__main__":
+def command():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--known", type=Path)
     cli.add_argument("--self-test", action="store_true")
@@ -344,9 +369,20 @@ if __name__ == "__main__":
     if broken := check.problems(ROOT):
         stop("fix the files first\n" + "\n".join(broken))
     if args.self_test:
-        sys.exit(self_test())
+        try:
+            sys.exit(self_test())
+        except Exception:  # not left to the handler at the end, which is one of the things tested
+            sys.exit(traceback.format_exc())
     try:
         listed = [row.strip() for row in args.known.read_text().splitlines()] if args.known else []
     except (OSError, ValueError) as error:
         stop(f"could not read the private list ({error})")
     sys.exit(main({row for row in listed if row and row[0] != "#"}))
+
+
+if __name__ == "__main__":
+    try:
+        command()
+    except Exception:  # Python would exit 1, "something differs". stop() and Ctrl-C pass by, and never exit 1.
+        traceback.print_exc()
+        stop("this script crashed")
