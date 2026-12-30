@@ -1,0 +1,45 @@
+# Which clusters' machines may download service images.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: dev-image-pull
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: serviceAccount:gke-dev-nodes@pf-b62b8328-dev-platform.iam.gserviceaccount.com
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: staging-image-pull
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: serviceAccount:gke-staging-nodes@pf-b62b8328-staging-platform.iam.gserviceaccount.com
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: prod-image-pull
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: serviceAccount:gke-prod-nodes@pf-b62b8328-prod-platform.iam.gserviceaccount.com
