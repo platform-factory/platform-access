@@ -1,0 +1,4 @@
+__pycache__/
+# The private list and the comparison's saved output. They name people and list live access.
+known*
+*.out
