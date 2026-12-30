@@ -43,6 +43,7 @@ Much of what exists belongs somewhere else, such as the management cluster's own
 ## What is not here
 
 - **Grants for teams**, because this repository is public. [platform-management](https://github.com/platform-factory/platform-management) makes those from private settings. It also makes the short-lived grant that installs a new cluster.
+- **Networks**, and production's public address. Those are in [platform-network](https://github.com/platform-factory/platform-network).
 - **The management cluster's own access.** That belongs in [platform-bootstrap](https://github.com/platform-factory/platform-bootstrap/tree/main/management).
 - **The things access is granted on.** The machine accounts are made with each cluster. The `workloads` registry, the `pf-image-publisher` account, the `pf-images` pool and its `publish` provider (the publish rule) were made by hand. `pf-platform-access` can change that provider, but it cannot create any of the four.
 
