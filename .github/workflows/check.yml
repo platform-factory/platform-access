@@ -1,0 +1,66 @@
+# Checks the access files on each pull request and each push to main.
+# It never signs in to Google Cloud, so it cannot tell whether the files match what is live.
+# A person runs scripts/compare.py for that.
+#
+# The job name below, `access files`, is a required status check. Renaming it
+# would leave every pull request waiting for a check that never runs.
+name: check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  access:
+    name: access files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Each copy gets its own folder, so a file in the change cannot take the place of
+      # main's copy or of a program that runs below.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          path: change
+          persist-credentials: false
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: main
+          path: main
+          persist-credentials: false
+
+      # -I ignores any pip.py in this folder. --user, because the system's own folder is read only.
+      - run: python3 -I -m pip install --user 'PyYAML==6.0.3'
+
+      # Main's copy goes first. It catches a pull request that loosens a rule and uses it.
+      # This guards against mistakes only: this workflow comes from the pull request too.
+      - name: Check the access files with main's copy of the check
+        if: hashFiles('main/scripts/check.py') != ''
+        run: python3 main/scripts/check.py --root change --before main
+
+      - name: Check the access files
+        run: python3 change/scripts/check.py --before main
+
+      - name: The check refuses every known mistake
+        run: python3 change/scripts/check.py --self-test
+
+      - name: The comparison notices every made-up difference
+        run: python3 change/scripts/compare.py --self-test
+
+      # Any 40 characters look like a commit. This one must have been merged.
+      - name: The publish rule names a commit on platform-workflows main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(python3 change/scripts/check.py --publish-condition | grep -oE '[0-9a-f]{40}')
+          state=$(gh api "repos/$GITHUB_REPOSITORY_OWNER/platform-workflows/compare/$commit...main" --jq .status)
+          # "ahead" means main has the commit and has moved on since.
+          if [[ $state != ahead && $state != identical ]]; then
+            echo "$commit is not on main. GitHub says: $state"
+            exit 1
+          fi

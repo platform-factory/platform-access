@@ -1,0 +1,32 @@
+# What the staging cluster's machines may do in their own project.
+# The first grant lets them send logs and metrics.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: staging-node-runtime
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: resourcemanager.cnrm.cloud.google.com/v1beta1
+    kind: Project
+    external: projects/pf-b62b8328-staging-platform
+  role: roles/container.defaultNodeServiceAccount
+  member: serviceAccount:gke-staging-nodes@pf-b62b8328-staging-platform.iam.gserviceaccount.com
+---
+# Reads images stored in this project. It stores none today. Service images are in ../images.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: staging-node-pull
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: resourcemanager.cnrm.cloud.google.com/v1beta1
+    kind: Project
+    external: projects/pf-b62b8328-staging-platform
+  role: roles/artifactregistry.reader
+  member: serviceAccount:gke-staging-nodes@pf-b62b8328-staging-platform.iam.gserviceaccount.com
