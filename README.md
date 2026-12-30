@@ -36,7 +36,7 @@ condition=$(python3 scripts/check.py --publish-condition) &&
 - Every service account in those projects, and their downloaded keys.
 - The `workloads` image registry: its grants, and that image tags cannot be moved.
 - GitHub's logins in the management project, and every setting of the publish rule.
-- Who changed image publishing, those logins or access to the management project in the last 30 days, because a change that was put back leaves no other trace. A change to the folder or the organization that was put back is not listed.
+- Who changed image publishing, those logins or access to the management project in the last 30 days, because a change that was put back leaves no other trace. Nothing else that was put back is listed, such as a change to an environment project, the folder, the organization or another service account.
 
 Much of what exists belongs somewhere else, such as the management cluster's own access. Keep those lines in a private file outside this folder, and pass it with `--known`. Apart from Google's own service accounts, any other line fails the comparison. So does a line in the file that is no longer true. Your login must be able to read access up to the organization.
 
