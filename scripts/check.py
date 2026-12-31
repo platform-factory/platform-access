@@ -31,6 +31,11 @@ PUBLISHING = {
 # apps/files/<folder>.json in platform-management.
 ENVIRONMENTS = {"dev": ["orders"], "staging": ["orders"], "prod": ["orders"],
                 "sharednp": ["cicd", "observe"], "sharedprd": ["cicd", "observe"]}
+# The number of each environment's platform project. The image scanner in that cluster, and nothing else
+# there, may download the service images to look for known flaws.
+SCANNING = {"dev": "417042714477", "staging": "115289428856", "prod": "736503914313",
+            "sharednp": "379276399214", "sharedprd": "641990866608"}
+SCANNER = "ns/platform-trivy/sa/trivy-operator"  # its namespace and account in Kubernetes
 
 MANAGEMENT = PREFIX + "-mgmt"
 REGISTRY = f"projects/{MANAGEMENT}/locations/us-central1/repositories/workloads"
@@ -66,6 +71,9 @@ def allowed():
         yield env, f"{env}-node-runtime", project, "roles/container.defaultNodeServiceAccount", nodes
         yield env, f"{env}-node-pull", project, "roles/artifactregistry.reader", nodes
         yield "images", f"{env}-image-pull", registry, "roles/artifactregistry.reader", nodes
+    for env, number in SCANNING.items():
+        pool = f"projects/{number}/locations/global/workloadIdentityPools/{PREFIX}-{env}-platform.svc.id.goog"
+        yield "images", f"{env}-image-scan", registry, "roles/artifactregistry.reader", f"principal://iam.googleapis.com/{pool}/subject/{SCANNER}"
     yield "images", "publisher-image-push", registry, "roles/artifactregistry.writer", "serviceAccount:" + PUBLISHER
     account = ("iam", "IAMServiceAccount", f"projects/{MANAGEMENT}/serviceAccounts/{PUBLISHER}")
     for repositories in PUBLISHING.values():
@@ -279,6 +287,12 @@ MISTAKES = {
     "everybody": (PULL, f"member: serviceAccount:{PUBLISHER}", "member: allUsers"),
     "a management account": (PULL, "/serviceAccounts/pf-image-publisher@", "/serviceAccounts/pf-deployer@"),
     "the management project": (DEV, f"projects/{PREFIX}-dev-platform", f"projects/{MANAGEMENT}"),
+    "a scanner that can upload": (PULL, "  role: roles/artifactregistry.reader\n  member: principal:", "  role: roles/artifactregistry.writer\n  member: principal:"),
+    "another program in the scanner's cluster": (PULL, "/sa/trivy-operator", "/sa/default"),
+    "the same name in another namespace": (PULL, "/ns/platform-trivy/", "/ns/orders/"),
+    "everything in the scanner's cluster": (PULL, "/subject/" + SCANNER, "/*"),
+    "another cluster's scanner": (PULL, f"{PREFIX}-dev-platform.svc", f"{PREFIX}-prod-platform.svc"),
+    "another project's number": (PULL, "projects/201/", "projects/202/"),
     "every repository": (PULL, "attribute.repository_id/101", "*"),
     "a repository that may not publish": (PULL, "attribute.repository_id/101", "attribute.repository_id/999"),
     "the other pool": (RULE, "pf-images", "pf-github"),
@@ -346,6 +360,8 @@ def self_test():
     # Made-up environments, like the made-up files, so a copy with others can run this too.
     ENVIRONMENTS.clear()
     ENVIRONMENTS.update(dev=["orders"], staging=["orders"], prod=["orders"])
+    SCANNING.clear()
+    SCANNING.update(dev="201", staging="202", prod="203")
     PUBLISHING.clear()
     PUBLISHING.update({"publish-one.yml": {"first": "101"}, "publish-many.yml": {"second": "102", "third": "103"}})
 
