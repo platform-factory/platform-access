@@ -16,28 +16,35 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-# A copy of this project changes these six values, and the same values in the files.
+# A copy of this project changes these values, and the same values in the files.
 PREFIX = "pf-b62b8328"
 NUMBER = "343778558946"  # the management project's number
 OWNER = "platform-factory"
 OWNER_ID = "310706898"  # OWNER's number on GitHub
 PUBLISHING = "1495124721"  # hello-world's number on GitHub, the one repository that may publish
-DOMAINS = ("orders",)  # each has a project in every environment
+# Every environment, and the domains that have a project in it. The folder's name is also the name of
+# apps/files/<folder>.json in platform-management.
+ENVIRONMENTS = {"dev": ["orders"], "staging": ["orders"], "prod": ["orders"]}
 
-ENVIRONMENTS = ("dev", "staging", "prod")
-FOLDERS = (*ENVIRONMENTS, "images")
-# Nothing else may be in this repository. Argo CD applies whatever is in the folders, and people run
-# scripts/ with their own login, so a file with a surprising name could do harm unread.
-FILES = {
-    ".github/workflows/check.yml", ".gitignore", "CITATION.cff", "LICENSE", "NOTICE", "README.md",
-    "scripts/check.py", "scripts/compare.py", "images/pull.yaml", "images/publish.yaml",
-    *(f"{env}/nodes.yaml" for env in ENVIRONMENTS),
-}
 MANAGEMENT = PREFIX + "-mgmt"
 REGISTRY = f"projects/{MANAGEMENT}/locations/us-central1/repositories/workloads"
 PUBLISHER = f"pf-image-publisher@{MANAGEMENT}.iam.gserviceaccount.com"
 POOL = "locations/global/workloadIdentityPools/pf-images"
 IAM = "iam.cnrm.cloud.google.com/v1beta1"
+
+
+def folders():
+    return [*ENVIRONMENTS, "images"]
+
+
+def belongs():
+    """Every file that may be here. Argo CD applies whatever is in the folders, and people run scripts/
+    with their own login, so a file with a surprising name could do harm unread."""
+    return {
+        ".github/workflows/check.yml", ".gitignore", "CITATION.cff", "LICENSE", "NOTICE", "README.md",
+        "scripts/check.py", "scripts/compare.py", "images/pull.yaml", "images/publish.yaml",
+        *(f"{env}/nodes.yaml" for env in ENVIRONMENTS),
+    }
 
 
 def allowed():
@@ -108,18 +115,18 @@ def trust(commit):
 
 def misplaced(root):
     """Return every path that does not belong here."""
-    wrong = []
-    for place, folders, files in os.walk(root):
+    wrong, known = [], belongs()
+    for place, inner, files in os.walk(root):
         here = Path(place)
         if here == root:
-            folders[:] = [name for name in folders if name != ".git"]
-        elif not folders and not files:
+            inner[:] = [name for name in inner if name != ".git"]
+        elif not inner and not files:
             # Git shows a submodule this way. Argo CD would fetch what it points to.
             wrong.append(f"{here.relative_to(root)}: an empty folder")
-        for name in (*folders, *files):
+        for name in (*inner, *files):
             path = here / name
-            if path.is_symlink() or (name in files and path.relative_to(root).as_posix() not in FILES):
-                wrong.append(f"{path.relative_to(root)}: does not belong here. FILES in scripts/check.py lists what does")
+            if path.is_symlink() or (name in files and path.relative_to(root).as_posix() not in known):
+                wrong.append(f"{path.relative_to(root)}: does not belong here. belongs() in scripts/check.py lists what does")
     return sorted(wrong)
 
 
@@ -155,7 +162,7 @@ def read(path):
 def load(root):
     """Return (folder, object) for every object. A folder that is not there yet has none."""
     found = []
-    for folder in FOLDERS:
+    for folder in folders():
         for path in sorted((root / folder).glob("*")):
             try:
                 found += [(folder, doc) for doc in read(path)]
@@ -173,9 +180,9 @@ def difference(have, want, place=""):
     return f"{place[1:] or 'the object'} should be {want!r}"
 
 
-def contents(root, folders):
+def contents(root, places):
     return {path.relative_to(root).as_posix(): path.read_bytes()
-            for folder in folders for path in (root / folder).rglob("*") if path.is_file()}
+            for folder in places for path in (root / folder).rglob("*") if path.is_file()}
 
 
 def problems(root, before=None):
@@ -206,7 +213,7 @@ def problems(root, before=None):
         wrong.append("images: the publish rule is missing")
     # The first pull request has nothing to compare with.
     if before and (before / "images").is_dir():
-        if all(contents(root, places) != contents(before, places) for places in (FOLDERS, ("scripts", ".github"))):
+        if all(contents(root, places) != contents(before, places) for places in (folders(), ("scripts", ".github"))):
             wrong.append("scripts/ or .github/ and the access files changed together. Use two pull requests, "
                          "so the change to what runs is read by itself")
     return wrong
@@ -219,7 +226,7 @@ def sample(root, commit="0" * 40):
         path = "images/pull.yaml" if folder == "images" else f"{folder}/nodes.yaml"
         objects.setdefault(path, []).append(grant(name, *rest))
     objects["images/publish.yaml"] = [trust(commit)]
-    for name in FILES:
+    for name in belongs():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text("---\n".join(yaml.safe_dump(doc, sort_keys=False, width=999) for doc in objects.get(name, [])))
 
@@ -277,6 +284,9 @@ MISTAKES = {
 
 def self_test():
     failed = []
+    # Made-up environments, like the made-up files, so a copy with others can run this too.
+    ENVIRONMENTS.clear()
+    ENVIRONMENTS.update(dev=["orders"], staging=["orders"], prod=["orders"])
 
     def refused(title, change, before=None):
         with tempfile.TemporaryDirectory() as temporary:

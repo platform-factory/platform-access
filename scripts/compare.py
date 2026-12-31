@@ -23,7 +23,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # check.py allows nothing else in this folder, saved bytecode included
 try:
     import check
-    from check import DOMAINS, ENVIRONMENTS, MANAGEMENT, NUMBER, POOL, PREFIX, PUBLISHER, REGISTRY, ROOT
+    from check import ENVIRONMENTS, MANAGEMENT, NUMBER, POOL, PREFIX, PUBLISHER, REGISTRY, ROOT
 except Exception as error:  # most likely PyYAML is not installed. Python would exit 1, "something differs"
     print(f"STOP, no answer: could not load check.py ({error!r})", file=sys.stderr)
     raise SystemExit(2)
@@ -105,16 +105,22 @@ def wanted_here(root):
     return wanted, rule
 
 
+def projects_here():
+    """Every project that check.py expects in the environments folder."""
+    return [f"{PREFIX}-{env}-{part}" for env, domains in ENVIRONMENTS.items() for part in ("platform", *domains)]
+
+
 def read_projects():
     """Return every project directly in the environments folder, and its number."""
-    folder = gcloud("projects", "describe", f"{PREFIX}-prod-platform")["parent"]
+    expected = projects_here()
+    # All of them share one folder, so ask for the first.
+    folder = gcloud("projects", "describe", expected[0])["parent"]
     if folder["type"] != "folder":
         stop("the environment projects are not in a folder")
     found = gcloud("projects", "list", f"--filter=parent.id={folder['id']} parent.type=folder")
     projects = {project["projectId"]: project["projectNumber"] for project in found}
-    expected = {f"{PREFIX}-{env}-{part}" for env in ENVIRONMENTS for part in ("platform", *DOMAINS)}
-    if expected - projects.keys():
-        stop("not found in the environments folder: " + ", ".join(sorted(expected - projects.keys())))
+    if missing := sorted(set(expected) - projects.keys()):
+        stop("not found in the environments folder: " + ", ".join(missing))
     return projects
 
 
@@ -255,7 +261,7 @@ def whole_run(wanted, rule):
     def policy(place):
         return {"bindings": [{"role": role, "members": [who]} for where, role, who, _ in wanted if where == place]}
 
-    projects = [f"{PREFIX}-{env}-{part}" for env in ENVIRONMENTS for part in ("platform", *DOMAINS)]
+    projects = projects_here()
     entry = {"timestamp": "2026-01-02T03:04:05.6Z", "protoPayload": {
         "methodName": "made.up.SetIamPolicy", "resourceName": REGISTRY,
         "authenticationInfo": {"principalEmail": "someone@example.com"}}}
@@ -278,19 +284,20 @@ def whole_run(wanted, rule):
         (f"logging read {CHANGES} --freshness=30d --project={MANAGEMENT}", [entry, entry, refused]),
         ("", []),
     ]
+    first = projects[0]
     known = {f'{POOLS}/other  login  {{"disabled": true, "name": "bootstrap"}}', f'{POOLS}/other  login  {{"name": "x/other"}}'}
-    dev, stranger = f"{PREFIX}-dev-platform", {"role": "roles/owner", "members": ["user:someone@example.com"]}
+    stranger = {"role": "roles/owner", "members": ["user:someone@example.com"]}
 
     def with_more(kind, name, *more):
-        """Return the development project's answer with more access at one level."""
-        own = {"type": "project", "id": dev, "policy": policy("projects/" + dev)}
+        """Return the first project's answer with more access at one level."""
+        own = {"type": "project", "id": first, "policy": policy("projects/" + first)}
         if kind == "project":
             own["policy"]["bindings"] += more
-            return f"get-ancestors-iam-policy {dev}", [own]
-        return f"get-ancestors-iam-policy {dev}", [own, {"type": kind, "id": name, "policy": {"bindings": [*more]}}]
+            return f"get-ancestors-iam-policy {first}", [own]
+        return f"get-ancestors-iam-policy {first}", [own, {"type": kind, "id": name, "policy": {"bindings": [*more]}}]
 
-    limited = [dict(row, condition={"expression": "x"}) for row in policy("projects/" + dev)["bindings"]]
-    joined = [dict(row, members=[*row["members"], "allUsers"]) for row in policy("projects/" + dev)["bindings"]]
+    limited = [dict(row, condition={"expression": "x"}) for row in policy("projects/" + first)["bindings"]]
+    joined = [dict(row, members=[*row["members"], "allUsers"]) for row in policy("projects/" + first)["bindings"]]
     for title, code, listed, *different in (
         ("the same", 0, known),
         ("a login that is not on the list", 1, set()),
@@ -306,14 +313,14 @@ def whole_run(wanted, rule):
         ("the publisher switched off", 1, known, (f"service-accounts list --project={MANAGEMENT}", [
             {"email": PUBLISHER, "disabled": True}])),
         ("no publish rule", 1, known, ("--workload-identity-pool=" + IMAGES, [])),
-        ("no grants in development", 1, known, (f"get-ancestors-iam-policy {dev}", [])),
-        ("a stranger on a project", 1, known, with_more("project", dev, stranger)),
+        ("no grants on a project", 1, known, (f"get-ancestors-iam-policy {first}", [])),
+        ("a stranger on a project", 1, known, with_more("project", first, stranger)),
         ("a stranger on the folder", 1, known, with_more("folder", "1", stranger)),
         ("a stranger on the organization", 1, known, with_more("organization", "1", stranger)),
         ("a stranger on a pool", 1, known, ("workload-identity-pools get-iam-policy", {"bindings": [stranger]})),
-        ("a stranger next to a wanted member", 1, known, with_more("project", dev, *joined)),
-        ("a limit on a wanted grant", 1, known, (f"get-ancestors-iam-policy {dev}", [
-            {"type": "project", "id": dev, "policy": {"bindings": limited}}])),
+        ("a stranger next to a wanted member", 1, known, with_more("project", first, *joined)),
+        ("a limit on a wanted grant", 1, known, (f"get-ancestors-iam-policy {first}", [
+            {"type": "project", "id": first, "policy": {"bindings": limited}}])),
         ("a missing project", 2, known, ("projects list", [])),
         ("projects that are not in a folder", 2, known, ("projects describe", {"parent": {"type": "organization"}})),
         ("half an answer", 2, known, ("get-ancestors-iam-policy", [{}])),
