@@ -5,7 +5,7 @@ What each cluster's machines may do in Google Cloud, and who may upload service 
 | Folder | What it grants |
 |---|---|
 | [dev](dev/nodes.yaml), [staging](staging/nodes.yaml), [prod](prod/nodes.yaml) | The cluster's machines may send logs and metrics, and read images stored in their own project. No images are stored there today |
-| [images](images) | The machines may download service images. Hello World's publish workflow, at one exact commit, may upload them |
+| [images](images) | The machines may download service images. The repositories listed there may upload them, each only through a publish workflow at one exact commit |
 
 The management cluster applies these files with Config Connector, a controller that makes Google Cloud match files in Kubernetes. It does this in its own namespace, `platform-access`, and as its own Google identity, `pf-platform-access`, which has no downloadable key. [platform-bootstrap](https://github.com/platform-factory/platform-bootstrap/tree/main/management#owner-only-access) creates that identity. [platform-management](https://github.com/platform-factory/platform-management) sets up the namespace and the Argo CD applications.
 
@@ -31,9 +31,18 @@ This is one of the steps in [platform-management](https://github.com/platform-fa
 
 The comparison stops with "not found" from the first merge until the new projects exist, so run it before you start.
 
-## Change the publish workflow
+## Let a service publish its image
 
-A new version of the workflow has a new commit. It goes in [images/publish.yaml](images/publish.yaml) and in the [Hello World workflow](https://github.com/platform-factory/hello-world/blob/main/.github/workflows/publish.yml) that calls it. Change and sync the rule first. Publishing fails for as long as the two differ. If the management cluster cannot apply the rule, an administrator can set it from the merged file. `MANAGEMENT_PROJECT` is your management project's ID:
+Google knows a repository by its number, not its name: `gh api repos/OWNER/NAME --jq .id`. This takes two pull requests:
+
+1. Add the name and number to `PUBLISHING` in [scripts/check.py](scripts/check.py), under `publish-service.yml`.
+2. In [images/publish.yaml](images/publish.yaml), add a copy of an existing `NAME-publisher` object, and add the number to the rule at the end. The check prints the exact rule it expects.
+
+Then sync `access-images`. Services that use the same workflow share one part of the rule, so a mistake there stops all of them from publishing. To take the right away again, do step 2 first, then step 1.
+
+## Change a publish workflow
+
+A new version of a workflow has a new commit. It goes in [images/publish.yaml](images/publish.yaml) and in the workflow of every repository that calls it, such as [Hello World's](https://github.com/platform-factory/hello-world/blob/main/.github/workflows/publish.yml). Change and sync the rule first. Publishing fails for as long as the two differ. If the management cluster cannot apply the rule, an administrator can set it from the merged file. `MANAGEMENT_PROJECT` is your management project's ID:
 
 ```sh
 condition=$(python3 scripts/check.py --publish-condition) &&
