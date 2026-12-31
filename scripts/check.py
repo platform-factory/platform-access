@@ -24,7 +24,8 @@ OWNER_ID = "310706898"  # OWNER's number on GitHub
 # The repositories that may publish images, with their numbers on GitHub, and the workflow each one uses.
 PUBLISHING = {
     "publish-hello-world.yml": {"hello-world": "1495124721"},
-    "publish-service.yml": {"loki": "1519148160", "mimir": "1519148286", "grafana": "1519148423"},
+    "publish-service.yml": {"loki": "1519148160", "mimir": "1519148286", "grafana": "1519148423",
+                            "pulp": "1519916100"},
 }
 # Every environment, and the domains that have a project in it. The folder's name is also the name of
 # apps/files/<folder>.json in platform-management.
