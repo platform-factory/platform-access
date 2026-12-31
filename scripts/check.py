@@ -28,7 +28,8 @@ PUBLISHING = {
 }
 # Every environment, and the domains that have a project in it. The folder's name is also the name of
 # apps/files/<folder>.json in platform-management.
-ENVIRONMENTS = {"dev": ["orders"], "staging": ["orders"], "prod": ["orders"]}
+ENVIRONMENTS = {"dev": ["orders"], "staging": ["orders"], "prod": ["orders"],
+                "sharednp": ["cicd", "observe"]}
 
 MANAGEMENT = PREFIX + "-mgmt"
 REGISTRY = f"projects/{MANAGEMENT}/locations/us-central1/repositories/workloads"
