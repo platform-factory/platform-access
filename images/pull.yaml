@@ -73,3 +73,19 @@ spec:
     external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
   role: roles/artifactregistry.reader
   member: serviceAccount:gke-sharedprd-nodes@pf-b62b8328-sharedprd-platform.iam.gserviceaccount.com
+---
+# Which clusters' image scanners may download service images, to look for known flaws.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: dev-image-scan
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: principal://iam.googleapis.com/projects/417042714477/locations/global/workloadIdentityPools/pf-b62b8328-dev-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
