@@ -5,7 +5,7 @@ What each cluster's machines may do in Google Cloud, and who may upload service 
 | Folder | What it grants |
 |---|---|
 | [dev](dev/nodes.yaml), [staging](staging/nodes.yaml), [prod](prod/nodes.yaml) | The cluster's machines may send logs and metrics, and read images stored in their own project. No images are stored there today |
-| [sharednp](sharednp/nodes.yaml), [sharedprd](sharedprd/nodes.yaml) | The same, for the two [shared services environments](https://github.com/platform-factory/platform-factory/blob/main/docs/adr/0038-two-shared-services-environments.md). **Not created yet** |
+| [sharednp](sharednp/nodes.yaml), [sharedprd](sharedprd/nodes.yaml) | The same, for the two [shared services environments](https://github.com/platform-factory/platform-factory/blob/main/docs/adr/0038-two-shared-services-environments.md) |
 | [images](images) | The machines may download service images. The repositories listed there may upload them, each only through a publish workflow at one exact commit |
 
 The management cluster applies these files with Config Connector, a controller that makes Google Cloud match files in Kubernetes. It does this in its own namespace, `platform-access`, and as its own Google identity, `pf-platform-access`, which has no downloadable key. [platform-bootstrap](https://github.com/platform-factory/platform-bootstrap/tree/main/management#owner-only-access) creates that identity. [platform-management](https://github.com/platform-factory/platform-management) sets up the namespace and the Argo CD applications.
