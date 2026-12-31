@@ -89,3 +89,63 @@ spec:
     external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
   role: roles/artifactregistry.reader
   member: principal://iam.googleapis.com/projects/417042714477/locations/global/workloadIdentityPools/pf-b62b8328-dev-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: staging-image-scan
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: principal://iam.googleapis.com/projects/115289428856/locations/global/workloadIdentityPools/pf-b62b8328-staging-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: prod-image-scan
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: principal://iam.googleapis.com/projects/736503914313/locations/global/workloadIdentityPools/pf-b62b8328-prod-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: sharednp-image-scan
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: principal://iam.googleapis.com/projects/379276399214/locations/global/workloadIdentityPools/pf-b62b8328-sharednp-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: sharedprd-image-scan
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: principal://iam.googleapis.com/projects/641990866608/locations/global/workloadIdentityPools/pf-b62b8328-sharedprd-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
