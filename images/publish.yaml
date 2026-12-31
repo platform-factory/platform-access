@@ -76,6 +76,21 @@ spec:
   role: roles/iam.workloadIdentityUser
   member: principalSet://iam.googleapis.com/projects/343778558946/locations/global/workloadIdentityPools/pf-images/attribute.repository_id/1519148423
 ---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: pulp-publisher
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: iam.cnrm.cloud.google.com/v1beta1
+    kind: IAMServiceAccount
+    external: projects/pf-b62b8328-mgmt/serviceAccounts/pf-image-publisher@pf-b62b8328-mgmt.iam.gserviceaccount.com
+  role: roles/iam.workloadIdentityUser
+  member: principalSet://iam.googleapis.com/projects/343778558946/locations/global/workloadIdentityPools/pf-images/attribute.repository_id/1519916100
+---
 # 3. Google believes a GitHub run only if one whole part of the condition is true. Each part is for one publish workflow,
 # at one commit of it. A new commit needs a change here first.
 apiVersion: iam.cnrm.cloud.google.com/v1beta1
@@ -105,7 +120,7 @@ spec:
     && assertion.event_name=='push'
     && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-hello-world.yml@9842e5124f05420d8d11ca4f0c5fc29efbc767f4'
     || assertion.repository_owner_id=='310706898'
-    && assertion.repository_id in ['1519148160', '1519148286', '1519148423']
+    && assertion.repository_id in ['1519148160', '1519148286', '1519148423', '1519916100']
     && assertion.ref=='refs/heads/main'
     && assertion.event_name=='push'
     && assertion.runner_environment=='github-hosted'
