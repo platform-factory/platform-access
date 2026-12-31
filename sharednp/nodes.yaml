@@ -1,0 +1,32 @@
+# What the shared non-production cluster's machines may do in their own project.
+# The first grant lets them send logs and metrics.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: sharednp-node-runtime
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: resourcemanager.cnrm.cloud.google.com/v1beta1
+    kind: Project
+    external: projects/pf-b62b8328-sharednp-platform
+  role: roles/container.defaultNodeServiceAccount
+  member: serviceAccount:gke-sharednp-nodes@pf-b62b8328-sharednp-platform.iam.gserviceaccount.com
+---
+# Reads images stored in this project. It stores none today. Service images are in ../images.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: sharednp-node-pull
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: resourcemanager.cnrm.cloud.google.com/v1beta1
+    kind: Project
+    external: projects/pf-b62b8328-sharednp-platform
+  role: roles/artifactregistry.reader
+  member: serviceAccount:gke-sharednp-nodes@pf-b62b8328-sharednp-platform.iam.gserviceaccount.com
