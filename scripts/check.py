@@ -21,7 +21,10 @@ PREFIX = "pf-b62b8328"
 NUMBER = "343778558946"  # the management project's number
 OWNER = "platform-factory"
 OWNER_ID = "310706898"  # OWNER's number on GitHub
-PUBLISHING = "1495124721"  # hello-world's number on GitHub, the one repository that may publish
+# The repositories that may publish images, with their numbers on GitHub, and the workflow each one uses.
+PUBLISHING = {
+    "publish-hello-world.yml": {"hello-world": "1495124721"},
+}
 # Every environment, and the domains that have a project in it. The folder's name is also the name of
 # apps/files/<folder>.json in platform-management.
 ENVIRONMENTS = {"dev": ["orders"], "staging": ["orders"], "prod": ["orders"]}
@@ -62,8 +65,10 @@ def allowed():
         yield "images", f"{env}-image-pull", registry, "roles/artifactregistry.reader", nodes
     yield "images", "publisher-image-push", registry, "roles/artifactregistry.writer", "serviceAccount:" + PUBLISHER
     account = ("iam", "IAMServiceAccount", f"projects/{MANAGEMENT}/serviceAccounts/{PUBLISHER}")
-    runs = f"principalSet://iam.googleapis.com/projects/{NUMBER}/{POOL}/attribute.repository_id/{PUBLISHING}"
-    yield "images", "hello-world-publisher", account, "roles/iam.workloadIdentityUser", runs
+    for repositories in PUBLISHING.values():
+        for name, number in repositories.items():
+            runs = f"principalSet://iam.googleapis.com/projects/{NUMBER}/{POOL}/attribute.repository_id/{number}"
+            yield "images", f"{name}-publisher", account, "roles/iam.workloadIdentityUser", runs
 
 
 def metadata(name):
@@ -86,9 +91,42 @@ def grant(name, target, role, member):
     }
 
 
-def trust(commit):
-    """The publish rule. Only the commit of the publish workflow may change."""
-    workflow = f"{OWNER}/platform-workflows/.github/workflows/publish-hello-world.yml@{commit}"
+def in_use(text=""):
+    """What a publish rule names: {workflow: (commit, repository numbers)}. Without a rule, everything in PUBLISHING.
+
+    So a workflow or a repository can be allowed in PUBLISHING first and used later. This only picks from
+    PUBLISHING. The rule itself is then written anew and compared letter by letter.
+    """
+    rules = {}
+    for part in text.split(" || "):
+        for workflow, repositories in PUBLISHING.items():
+            if commit := re.search(f"/{re.escape(workflow)}@([0-9a-f]{{40}})'", part):
+                named = [number for number in repositories.values() if f"'{number}'" in part]
+                rules[workflow] = commit[1], named or [*repositories.values()]
+    return rules or {workflow: ("ONE FULL COMMIT", [*each.values()]) for workflow, each in PUBLISHING.items()}
+
+
+def condition(rules):
+    """What Google asks of a GitHub run: one whole rule for each publish workflow, with "or" between them."""
+    parts = []
+    for workflow in PUBLISHING:
+        if workflow in rules:
+            commit, repositories = rules[workflow]
+            numbers = [f"'{number}'" for number in repositories]
+            which = f"=={numbers[0]}" if len(numbers) == 1 else f" in [{', '.join(numbers)}]"
+            # An owner of a repository can add a machine of their own to it. Google must not believe that one.
+            # Hello World's rule is older and gets this when it moves to the shared workflow.
+            hosted = "" if workflow == "publish-hello-world.yml" else " && assertion.runner_environment=='github-hosted'"
+            parts.append(
+                f"assertion.repository_owner_id=='{OWNER_ID}' && assertion.repository_id{which}"
+                f" && assertion.ref=='refs/heads/main' && assertion.event_name=='push'{hosted}"
+                f" && assertion.job_workflow_ref=='{OWNER}/platform-workflows/.github/workflows/{workflow}@{commit}'"
+            )
+    return " || ".join(parts)
+
+
+def trust(rules):
+    """The publish rule. Only the commits, and which of the allowed repositories it names, may change."""
     return {
         "apiVersion": IAM,
         "kind": "IAMWorkloadIdentityPoolProvider",
@@ -104,11 +142,7 @@ def trust(commit):
                 "attribute.repository_id": "assertion.repository_id",
                 "attribute.repository_owner_id": "assertion.repository_owner_id",
             },
-            "attributeCondition": (
-                f"assertion.repository_owner_id=='{OWNER_ID}' && assertion.repository_id=='{PUBLISHING}'"
-                " && assertion.ref=='refs/heads/main' && assertion.event_name=='push'"
-                f" && assertion.job_workflow_ref=='{workflow}'"
-            ),
+            "attributeCondition": condition(rules),
         },
     }
 
@@ -198,8 +232,7 @@ def problems(root, before=None):
         try:
             name = str(doc["metadata"]["name"])
             if name == "publish":
-                commit = re.search("@([0-9a-f]{40})'$", str(doc["spec"].get("attributeCondition")))
-                expected["images", name] = trust(commit[1] if commit else "ONE FULL COMMIT")
+                expected["images", name] = trust(in_use(str(doc["spec"].get("attributeCondition"))))
         except (AttributeError, KeyError, TypeError):
             wrong.append(f"{folder}: an object is not complete")
             continue
@@ -226,7 +259,7 @@ def sample(root, commit="0" * 40):
     for folder, name, *rest in allowed():
         path = "images/pull.yaml" if folder == "images" else f"{folder}/nodes.yaml"
         objects.setdefault(path, []).append(grant(name, *rest))
-    objects["images/publish.yaml"] = [trust(commit)]
+    objects["images/publish.yaml"] = [trust({workflow: (commit, numbers) for workflow, (_, numbers) in in_use().items()})]
     for name in belongs():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text("---\n".join(yaml.safe_dump(doc, sort_keys=False, width=999) for doc in objects.get(name, [])))
@@ -243,7 +276,8 @@ MISTAKES = {
     "everybody": (PULL, f"member: serviceAccount:{PUBLISHER}", "member: allUsers"),
     "a management account": (PULL, "/serviceAccounts/pf-image-publisher@", "/serviceAccounts/pf-deployer@"),
     "the management project": (DEV, f"projects/{PREFIX}-dev-platform", f"projects/{MANAGEMENT}"),
-    "every repository": (PULL, f"attribute.repository_id/{PUBLISHING}", "*"),
+    "every repository": (PULL, "attribute.repository_id/101", "*"),
+    "a repository that may not publish": (PULL, "attribute.repository_id/101", "attribute.repository_id/999"),
     "the other pool": (RULE, "pf-images", "pf-github"),
     "no abandon mark": (DEV, "deletion-policy: abandon", "deletion-policy: delete"),
     "another namespace": (DEV, "namespace: platform-access", "namespace: environments"),
@@ -258,7 +292,18 @@ MISTAKES = {
     "or instead of and": (RULE, "&& assertion.job_workflow_ref", "|| assertion.job_workflow_ref"),
     "a branch, not a commit": (RULE, "@" + "0" * 40, "@main"),
     "a short commit": (RULE, "@" + "0" * 40, "@" + "0" * 7),
-    "another repository": (RULE, f"repository_id=='{PUBLISHING}'", "repository_id=='1'"),
+    "another repository": (RULE, "repository_id=='101'", "repository_id=='999'"),
+    "one more repository": (RULE, "in ['102', '103']", "in ['102', '103', '999']"),
+    "the same repository twice": (RULE, "in ['102', '103']", "in ['102', '102']"),
+    "no repository": (RULE, "in ['102', '103']", "in []"),
+    "any repository but one": (RULE, "in ['102', '103']", "!='102'"),
+    "somebody's own machine": (RULE, "'github-hosted'", "'self-hosted'"),
+    "any machine": (RULE, " && assertion.runner_environment=='github-hosted'", ""),
+    "a repository with the other workflow": (RULE, "in ['102', '103']", "in ['101', '103']"),
+    "another workflow": (RULE, "publish-many.yml", "publish-other.yml"),
+    "another owner's workflow": (RULE, f"'{OWNER}/platform-workflows", "'someone-else/platform-workflows"),
+    "one more rule": (RULE, " || ", " || true || "),
+    "a rule for everyone at the end": (RULE, "@" + "0" * 40 + "'\n", "@" + "0" * 40 + "' || true\n"),
     "another rule": (RULE, "name: publish", "name: publish-too"),
     "no publish rule": (RULE, "kind: IAMWorkloadIdentityPoolProvider", "kind: IAMWorkloadIdentityPool"),
     "a mapping line missing": (RULE, "    attribute.repository_owner_id: assertion.repository_owner_id\n", ""),
@@ -298,6 +343,8 @@ def self_test():
     # Made-up environments, like the made-up files, so a copy with others can run this too.
     ENVIRONMENTS.clear()
     ENVIRONMENTS.update(dev=["orders"], staging=["orders"], prod=["orders"])
+    PUBLISHING.clear()
+    PUBLISHING.update({"publish-one.yml": {"first": "101"}, "publish-many.yml": {"second": "102", "third": "103"}})
 
     def refused(title, change, before=None):
         with tempfile.TemporaryDirectory() as temporary:
@@ -349,9 +396,15 @@ def self_test():
         for name in ("scripts/compare.py", ".github/workflows/check.yml"):
             refused(f"{name} and a rule in one pull request", lambda copy: (
                 sample(copy, "1" * 40), (copy / name).write_text("# changed\n")), now)
-        # The ordinary changes must pass: a new publish commit, a script alone, the first pull request.
+        # The ordinary changes must pass: a new publish commit, one workflow of two, a repository that is allowed but
+        # not used yet or no longer, a script alone, the first pull request.
         sample(new, "1" * 40)
         assert not problems(new, now), problems(new, now)
+        one, many = "publish-one.yml", "publish-many.yml"
+        for rules in ({one: ("1" * 40, ["101"])}, {many: ("1" * 40, ["102", "103"])}, {many: ("1" * 40, ["103"])},
+                      {one: ("0" * 40, ["101"]), many: ("0" * 40, ["102"])}):
+            (new / RULE).write_text(yaml.safe_dump(trust(rules), sort_keys=False, width=999))
+            assert not problems(new, now), problems(new, now)
         sample(new)
         (new / "scripts/compare.py").write_text("# changed\n")
         assert not problems(new, now), problems(new, now)

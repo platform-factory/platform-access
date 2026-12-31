@@ -52,15 +52,17 @@ jobs:
       - name: The comparison notices every made-up difference
         run: python3 change/scripts/compare.py --self-test
 
-      # Any 40 characters look like a commit. This one must have been merged.
-      - name: The publish rule names a commit on platform-workflows main
+      # Any 40 characters look like a commit. These must have been merged.
+      - name: The publish rule names commits on platform-workflows main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          commit=$(python3 change/scripts/check.py --publish-condition | grep -oE '[0-9a-f]{40}')
-          state=$(gh api "repos/$GITHUB_REPOSITORY_OWNER/platform-workflows/compare/$commit...main" --jq .status)
-          # "ahead" means main has the commit and has moved on since.
-          if [[ $state != ahead && $state != identical ]]; then
-            echo "$commit is not on main. GitHub says: $state"
-            exit 1
-          fi
+          commits=$(python3 change/scripts/check.py --publish-condition | grep -oE '[0-9a-f]{40}')
+          for commit in $commits; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY_OWNER/platform-workflows/compare/$commit...main" --jq .status)
+            # "ahead" means main has the commit and has moved on since.
+            if [[ $state != ahead && $state != identical ]]; then
+              echo "$commit is not on main. GitHub says: $state"
+              exit 1
+            fi
+          done
