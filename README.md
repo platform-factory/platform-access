@@ -16,7 +16,7 @@ A merge here changes nothing by itself. An administrator applies one folder at a
 
 1. **Open a pull request.** The check allows only the grants and files listed in [scripts/check.py](scripts/check.py). To allow something new, change that list in an earlier pull request. The check refuses a pull request that changes an access file together with anything in `scripts/` or `.github/`.
 2. **Compare** from the merged commit: `python3 scripts/compare.py --known FILE`. It should show only the change you want. It runs with your own Google login, so read every change to `scripts/` before you run it. It needs Python 3 with PyYAML, and the gcloud command.
-3. **Apply that exact commit** to one folder: sync the Argo CD application `access-dev`, `access-staging`, `access-prod` or `access-images` on the management cluster. Use only a commit that is on `main`. Argo CD does not check this, so check first: `git merge-base --is-ancestor COMMIT origin/main`.
+3. **Apply that exact commit** to one folder on the management cluster. Check that the commit is on `main` with `git merge-base --is-ancestor COMMIT origin/main`. Argo CD does not check this. Sync `access-<folder>` for an environment (`dev`, `staging`, `prod`, `sharednp` or `sharedprd`). For the shared `images` folder, [check project ownership](#add-an-environment) before syncing `access-images`.
 4. **Compare again.** It reads Google Cloud. Argo CD and Config Connector can both say Ready while a grant is missing.
 
 **A grant cannot be edited.** Add one with a new name and remove the old one, in three pull requests: add the new name to the list in `scripts/check.py`, change the files, then take the old name off the list. The names of the grants in an environment's folder are fixed, because [platform-management](https://github.com/platform-factory/platform-management) looks for them when it installs a cluster.
@@ -30,7 +30,11 @@ This is one of the steps in [platform-management](https://github.com/platform-fa
 1. Add a line to `ENVIRONMENTS` at the end of the list in [scripts/check.py](scripts/check.py): the folder, and the domains that get a project there.
 2. Copy `staging/nodes.yaml` to the new folder, and add a copy of `staging-image-pull` to [images/pull.yaml](images/pull.yaml). Replace `staging` with the folder everywhere in both.
 
-The comparison stops with "not found" from the first merge until the new projects exist, so run it before you start.
+Run the comparison before starting. It reports "not found" between the first merge and project creation.
+
+**Reviewing an image grant and applying it are separate steps.** Before [activation](https://github.com/platform-factory/platform-management#activation), sync only the new environment's `access-<folder>` and `network-<folder>` applications. Wait for the writer to create the project and node service account.
+
+**Before syncing `access-images`**, verify in Google Cloud that each platform project receiving a registry grant is in your folder and that the named node service account belongs to it. A matching project ID alone cannot prove ownership. The sync applies the entire `images` folder, including pull grants for other environments and the publishing rule. Defer it if any identity is unverified. After sync, check the grants and confirm the new nodes can pull the intended image.
 
 ## Let a service publish its image
 
@@ -39,7 +43,7 @@ Google knows a repository by its number, not its name: `gh api repos/OWNER/NAME 
 1. Add the name and number to `PUBLISHING` in [scripts/check.py](scripts/check.py), under `publish-service.yml`.
 2. In [images/publish.yaml](images/publish.yaml), add a copy of an existing `NAME-publisher` object, and add the number to the rule at the end. The check prints the exact rule it expects.
 
-Then sync `access-images`. Services that use the same workflow share one part of the rule, so a mistake there stops all of them from publishing. To take the right away again, do step 2 first, then step 1.
+Then [verify the registry grants](#add-an-environment) and sync `access-images`. Services that use the same workflow share one part of the rule, so a mistake there stops all of them from publishing. To take the right away again, do step 2 first, then step 1.
 
 ## Change a publish workflow
 
@@ -78,6 +82,6 @@ Much of what exists belongs somewhere else, such as the management cluster's own
 
 Change the values at the top of [scripts/check.py](scripts/check.py), and the same values in the files. The check then lists the files that still have our values. Put the commit of your own copy of [platform-workflows](https://github.com/platform-factory/platform-workflows) in the publish rule. Push this first version straight to your `main`, because the check there still has our values and would refuse yours in a pull request.
 
-Before the first sync of `access-images`, make the registry, the publisher account, the pool and its `publish` provider by hand. [Restrict publication](https://github.com/platform-factory/platform-workflows#restrict-publication) describes them.
+Create the registry, the publisher account, the pool and its `publish` provider by hand before the owner runs [management/admin](https://github.com/platform-factory/platform-bootstrap/blob/main/management/README.md#owner-only-access). [Verify project ownership](#add-an-environment) before syncing `access-images`. [Restrict publication](https://github.com/platform-factory/platform-workflows#restrict-publication) describes them.
 
 Then run the comparison without `--known`. It prints all access that is not in these files. Read each line, and save the ones you accept as your private file.
