@@ -119,7 +119,8 @@ def misplaced(root):
     for place, inner, files in os.walk(root):
         here = Path(place)
         if here == root:
-            inner[:] = [name for name in inner if name != ".git"]
+            # Git never commits this name. In a worktree it is a file.
+            inner[:], files = ([name for name in names if name != ".git"] for names in (inner, files))
         elif not inner and not files:
             # Git shows a submodule this way. Argo CD would fetch what it points to.
             wrong.append(f"{here.relative_to(root)}: an empty folder")
@@ -284,6 +285,16 @@ MISTAKES = {
 
 def self_test():
     failed = []
+    # The commands themselves must fail too, and never print a condition from a wrong file. They know
+    # this copy's own environments, so this comes first.
+    with tempfile.TemporaryDirectory() as temporary:
+        sample(Path(temporary))
+        rule = Path(temporary) / RULE
+        rule.write_text(rule.read_text().replace("event_name=='push'", "event_name=='x'"))
+        for option in ([], ["--publish-condition"]):
+            done = subprocess.run([sys.executable, __file__, "--root", temporary, *option], capture_output=True, text=True)
+            assert done.returncode == 1 and "attributeCondition should be" in done.stdout + done.stderr, done
+            assert not (option and done.stdout), done
     # Made-up environments, like the made-up files, so a copy with others can run this too.
     ENVIRONMENTS.clear()
     ENVIRONMENTS.update(dev=["orders"], staging=["orders"], prod=["orders"])
@@ -345,11 +356,6 @@ def self_test():
         (new / "scripts/compare.py").write_text("# changed\n")
         assert not problems(new, now), problems(new, now)
         assert not problems(new, Path(temporary) / "empty")
-        # The commands themselves must fail too, and never print a condition from a wrong file.
-        (new / RULE).write_text((new / RULE).read_text().replace("event_name=='push'", "event_name=='x'"))
-        for option in ([], ["--publish-condition"]):
-            done = subprocess.run([sys.executable, __file__, "--root", new, *option], capture_output=True, text=True)
-            assert done.returncode == 1 and not (option and done.stdout), option
     print("Known mistakes that were NOT refused:", failed or "none")
     return bool(failed)
 

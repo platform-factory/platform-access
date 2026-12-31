@@ -22,14 +22,18 @@ A merge here changes nothing by itself. An administrator applies one folder at a
 
 **Removing a file does not remove access.** That is on purpose, so a mistake cannot stop the machines from downloading images. After the merge, an administrator deletes the object on the management cluster first, and then the grant in Google Cloud. The comparison lists the grant as extra until it is gone from Google Cloud. It does not look at the cluster.
 
-**A new environment** takes two pull requests, as part of the steps in [platform-management](https://github.com/platform-factory/platform-management#add-an-environment):
+## Add an environment
+
+This is one of the steps in [platform-management](https://github.com/platform-factory/platform-management#add-an-environment), and takes two pull requests:
 
 1. Add a line to `ENVIRONMENTS` at the end of the list in [scripts/check.py](scripts/check.py): the folder, and the domains that get a project there.
 2. Copy `staging/nodes.yaml` to the new folder, and add a copy of `staging-image-pull` to [images/pull.yaml](images/pull.yaml). Replace `staging` with the folder everywhere in both.
 
 The comparison stops with "not found" from the first merge until the new projects exist, so run it before you start.
 
-**A new version of the publish workflow** has a new commit. It goes in [images/publish.yaml](images/publish.yaml) and in the [Hello World workflow](https://github.com/platform-factory/hello-world/blob/main/.github/workflows/publish.yml) that calls it. Change and sync the rule first. Publishing fails for as long as the two differ. If the management cluster cannot apply the rule, an administrator can set it from the merged file. `MANAGEMENT_PROJECT` is your management project's ID:
+## Change the publish workflow
+
+A new version of the workflow has a new commit. It goes in [images/publish.yaml](images/publish.yaml) and in the [Hello World workflow](https://github.com/platform-factory/hello-world/blob/main/.github/workflows/publish.yml) that calls it. Change and sync the rule first. Publishing fails for as long as the two differ. If the management cluster cannot apply the rule, an administrator can set it from the merged file. `MANAGEMENT_PROJECT` is your management project's ID:
 
 ```sh
 condition=$(python3 scripts/check.py --publish-condition) &&
