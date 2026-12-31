@@ -15,7 +15,7 @@ spec:
   role: roles/artifactregistry.writer
   member: serviceAccount:pf-image-publisher@pf-b62b8328-mgmt.iam.gserviceaccount.com
 ---
-# 2. Runs from the hello-world repository may act as the publisher. 1495124721 is its GitHub ID.
+# 2. Runs from these repositories may act as the publisher. The number at the end of each member is the repository's GitHub ID.
 apiVersion: iam.cnrm.cloud.google.com/v1beta1
 kind: IAMPolicyMember
 metadata:
@@ -31,8 +31,53 @@ spec:
   role: roles/iam.workloadIdentityUser
   member: principalSet://iam.googleapis.com/projects/343778558946/locations/global/workloadIdentityPools/pf-images/attribute.repository_id/1495124721
 ---
-# 3. Google believes a GitHub run only if every line of the condition is true.
-# The last line names one commit of the publish workflow. A new commit needs a change here first.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: loki-publisher
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: iam.cnrm.cloud.google.com/v1beta1
+    kind: IAMServiceAccount
+    external: projects/pf-b62b8328-mgmt/serviceAccounts/pf-image-publisher@pf-b62b8328-mgmt.iam.gserviceaccount.com
+  role: roles/iam.workloadIdentityUser
+  member: principalSet://iam.googleapis.com/projects/343778558946/locations/global/workloadIdentityPools/pf-images/attribute.repository_id/1519148160
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: mimir-publisher
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: iam.cnrm.cloud.google.com/v1beta1
+    kind: IAMServiceAccount
+    external: projects/pf-b62b8328-mgmt/serviceAccounts/pf-image-publisher@pf-b62b8328-mgmt.iam.gserviceaccount.com
+  role: roles/iam.workloadIdentityUser
+  member: principalSet://iam.googleapis.com/projects/343778558946/locations/global/workloadIdentityPools/pf-images/attribute.repository_id/1519148286
+---
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: grafana-publisher
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: iam.cnrm.cloud.google.com/v1beta1
+    kind: IAMServiceAccount
+    external: projects/pf-b62b8328-mgmt/serviceAccounts/pf-image-publisher@pf-b62b8328-mgmt.iam.gserviceaccount.com
+  role: roles/iam.workloadIdentityUser
+  member: principalSet://iam.googleapis.com/projects/343778558946/locations/global/workloadIdentityPools/pf-images/attribute.repository_id/1519148423
+---
+# 3. Google believes a GitHub run only if one whole part of the condition is true. Each part is for one publish workflow,
+# at one commit of it. A new commit needs a change here first.
 apiVersion: iam.cnrm.cloud.google.com/v1beta1
 kind: IAMWorkloadIdentityPoolProvider
 metadata:
@@ -59,3 +104,9 @@ spec:
     && assertion.ref=='refs/heads/main'
     && assertion.event_name=='push'
     && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-hello-world.yml@9842e5124f05420d8d11ca4f0c5fc29efbc767f4'
+    || assertion.repository_owner_id=='310706898'
+    && assertion.repository_id in ['1519148160', '1519148286', '1519148423']
+    && assertion.ref=='refs/heads/main'
+    && assertion.event_name=='push'
+    && assertion.runner_environment=='github-hosted'
+    && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-service.yml@8d9f728aa47376c7248954cc729a31f7858d212e'
