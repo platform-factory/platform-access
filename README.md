@@ -18,11 +18,22 @@ A merge here changes nothing by itself. An administrator applies one folder at a
 3. **Apply that exact commit** to one folder: sync the Argo CD application `access-dev`, `access-staging`, `access-prod` or `access-images` on the management cluster. Use only a commit that is on `main`. Argo CD does not check this, so check first: `git merge-base --is-ancestor COMMIT origin/main`.
 4. **Compare again.** It reads Google Cloud. Argo CD and Config Connector can both say Ready while a grant is missing.
 
-**A grant cannot be edited.** Add one with a new name and remove the old one, in three pull requests: add the new name to the list in `scripts/check.py`, change the files, then take the old name off the list. The names of the grants in `dev`, `staging` and `prod` are fixed, because [platform-management](https://github.com/platform-factory/platform-management) looks for them when it installs a cluster.
+**A grant cannot be edited.** Add one with a new name and remove the old one, in three pull requests: add the new name to the list in `scripts/check.py`, change the files, then take the old name off the list. The names of the grants in an environment's folder are fixed, because [platform-management](https://github.com/platform-factory/platform-management) looks for them when it installs a cluster.
 
 **Removing a file does not remove access.** That is on purpose, so a mistake cannot stop the machines from downloading images. After the merge, an administrator deletes the object on the management cluster first, and then the grant in Google Cloud. The comparison lists the grant as extra until it is gone from Google Cloud. It does not look at the cluster.
 
-**A new version of the publish workflow** has a new commit. It goes in [images/publish.yaml](images/publish.yaml) and in the [Hello World workflow](https://github.com/platform-factory/hello-world/blob/main/.github/workflows/publish.yml) that calls it. Change and sync the rule first. Publishing fails for as long as the two differ. If the management cluster cannot apply the rule, an administrator can set it from the merged file. `MANAGEMENT_PROJECT` is your management project's ID:
+## Add an environment
+
+This is one of the steps in [platform-management](https://github.com/platform-factory/platform-management#add-an-environment), and takes two pull requests:
+
+1. Add a line to `ENVIRONMENTS` at the end of the list in [scripts/check.py](scripts/check.py): the folder, and the domains that get a project there.
+2. Copy `staging/nodes.yaml` to the new folder, and add a copy of `staging-image-pull` to [images/pull.yaml](images/pull.yaml). Replace `staging` with the folder everywhere in both.
+
+The comparison stops with "not found" from the first merge until the new projects exist, so run it before you start.
+
+## Change the publish workflow
+
+A new version of the workflow has a new commit. It goes in [images/publish.yaml](images/publish.yaml) and in the [Hello World workflow](https://github.com/platform-factory/hello-world/blob/main/.github/workflows/publish.yml) that calls it. Change and sync the rule first. Publishing fails for as long as the two differ. If the management cluster cannot apply the rule, an administrator can set it from the merged file. `MANAGEMENT_PROJECT` is your management project's ID:
 
 ```sh
 condition=$(python3 scripts/check.py --publish-condition) &&
@@ -55,7 +66,7 @@ Much of what exists belongs somewhere else, such as the management cluster's own
 
 ## Use your own copy
 
-Change the six values at the top of [scripts/check.py](scripts/check.py), and the same values in the files. The check then lists the files that still have our values. Put the commit of your own copy of [platform-workflows](https://github.com/platform-factory/platform-workflows) in the publish rule. Push this first version straight to your `main`, because the check there still has our values and would refuse yours in a pull request.
+Change the values at the top of [scripts/check.py](scripts/check.py), and the same values in the files. The check then lists the files that still have our values. Put the commit of your own copy of [platform-workflows](https://github.com/platform-factory/platform-workflows) in the publish rule. Push this first version straight to your `main`, because the check there still has our values and would refuse yours in a pull request.
 
 Before the first sync of `access-images`, make the registry, the publisher account, the pool and its `publish` provider by hand. [Restrict publication](https://github.com/platform-factory/platform-workflows#restrict-publication) describes them.
 
