@@ -51,7 +51,9 @@ The names of the grants in an environment's folder are fixed, because [`platform
 
 ### Remove a grant
 
-Removing a file doesn't remove access. That's on purpose, so a mistake can't stop the machines from downloading images. After the merge, an administrator does the following, in this order:
+> **Caution:** Removing a file doesn't remove access. That's on purpose, so a mistake can't stop the machines from downloading images.
+
+After the merge, an administrator does the following, in this order:
 
 1. On the management cluster, delete the object.
 2. In Google Cloud, delete the grant.
