@@ -85,6 +85,16 @@ To apply the image grants, do the following:
 3. Check the grants.
 4. Confirm that the new nodes can pull the intended image.
 
+### Let the image scanner download images
+
+The [image scanner](https://github.com/platform-factory/platform-config/tree/main/fleet/trivy) is optional. It has its own identity, separate from the machines', so its access can stop at downloading service images.
+
+The scanner's grant names the environment's platform project by its number, so add it after that project exists:
+
+1. In [`scripts/check.py`](scripts/check.py), add the folder and the project's number to `SCANNING`.
+2. In a second pull request, add a copy of `staging-image-scan` to [`images/pull.yaml`](images/pull.yaml). Replace `staging` with the folder everywhere, and the project number with the new one.
+3. [Verify project ownership](#add-an-environment), and then sync `access-images`.
+
 ## Let a service publish its image
 
 Google knows a repository by its number, not its name. Get the number:
@@ -155,9 +165,10 @@ This design has the following limits:
 To set up your own copy, do the following:
 
 1. Change the values at the top of [`scripts/check.py`](scripts/check.py), and the same values in the files. The check then lists the files that still have our values.
-2. In the publish rule, put the commit of your own copy of [`platform-workflows`](https://github.com/platform-factory/platform-workflows).
-3. Push this first version straight to your `main`. The check there still has our values and would refuse yours in a pull request.
-4. By hand, create the registry, the publisher account, the pool, and its `publish` provider. Do this before the owner runs [`management/admin`](https://github.com/platform-factory/platform-bootstrap/blob/main/management/README.md#owner-only-access). For more information, see [Restrict publication](https://github.com/platform-factory/platform-workflows#restrict-publication).
-5. [Verify project ownership](#add-an-environment), and only then sync `access-images`.
-6. Run the comparison without `--known`. It prints all access that isn't in these files.
-7. Read each line, and save the ones that you accept as your private file.
+2. Replace the project numbers in `SCANNING`, and in the grants whose names end in `-image-scan`. The check can't catch a wrong number that's in both places, and scans of your service images would fail. Until your projects exist, empty the list and remove those grants.
+3. In the publish rule, put the commit of your own copy of [`platform-workflows`](https://github.com/platform-factory/platform-workflows).
+4. Push this first version straight to your `main`. The check there still has our values and would refuse yours in a pull request.
+5. By hand, create the registry, the publisher account, the pool, and its `publish` provider. Do this before the owner runs [`management/admin`](https://github.com/platform-factory/platform-bootstrap/blob/main/management/README.md#owner-only-access). For more information, see [Restrict publication](https://github.com/platform-factory/platform-workflows#restrict-publication).
+6. [Verify project ownership](#add-an-environment), and only then sync `access-images`.
+7. Run the comparison without `--known`. It prints all access that isn't in these files.
+8. Read each line, and save the ones that you accept as your private file.
