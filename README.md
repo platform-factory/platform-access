@@ -8,7 +8,7 @@ The following table lists what each folder grants:
 |---|---|
 | [`dev`](dev/nodes.yaml), [`staging`](staging/nodes.yaml), [`prod`](prod/nodes.yaml) | The cluster's machines can send logs and metrics, and read images stored in their own project. Those projects don't store any images today. |
 | [`sharednp`](sharednp/nodes.yaml), [`sharedprd`](sharedprd/nodes.yaml) | The same access, for the two [shared services environments](https://github.com/platform-factory/platform-factory/blob/main/docs/adr/0038-two-shared-services-environments.md). |
-| [`images`](images) | The machines can download service images. So can the image scanner in the clusters listed there, to look for known flaws. The repositories listed there can upload them, each only through a publish workflow at one exact commit. |
+| [`images`](images) | The machines can download service images. So can the image scanner in the clusters listed there, to look for known flaws. In development, a signature checker on trial can download them too, to read the signed build record stored with each image. The repositories listed there can upload them, each only through a publish workflow at one exact commit. |
 
 The management cluster applies these files with Config Connector, a controller that makes Google Cloud match files in Kubernetes. It does this in its own namespace, `platform-access`, and as its own Google identity, `pf-platform-access`, which has no downloadable key. [`platform-bootstrap`](https://github.com/platform-factory/platform-bootstrap/tree/main/management#owner-only-access) creates that identity. [`platform-management`](https://github.com/platform-factory/platform-management) sets up the namespace and the Argo CD applications.
 
@@ -150,7 +150,7 @@ This repository doesn't contain the following:
 - **Grants for teams.** This repository is public, so [`platform-management`](https://github.com/platform-factory/platform-management) makes those from private settings. It also makes the short-lived grant that installs a new cluster.
 - **Networks and production's public address.** Those are in [`platform-network`](https://github.com/platform-factory/platform-network).
 - **The management cluster's own access.** That belongs in [`platform-bootstrap`](https://github.com/platform-factory/platform-bootstrap/tree/main/management).
-- **The things that access is granted on.** The machine accounts are made with each cluster. An image scanner has no Google account. Its grant names its account in Kubernetes. Four things were made by hand: the `workloads` registry, the `pf-image-publisher` account, the `pf-images` pool, and the pool's `publish` provider, which holds the publish rule. `pf-platform-access` can change that provider, but it can't create any of the four.
+- **The things that access is granted on.** The machine accounts are made with each cluster. An image scanner or a signature checker has no Google account. Its grant names its account in Kubernetes. Four things were made by hand: the `workloads` registry, the `pf-image-publisher` account, the `pf-images` pool, and the pool's `publish` provider, which holds the publish rule. `pf-platform-access` can change that provider, but it can't create any of the four.
 
 ## Limits
 
