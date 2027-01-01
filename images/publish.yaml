@@ -124,4 +124,4 @@ spec:
     && assertion.ref=='refs/heads/main'
     && assertion.event_name=='push'
     && assertion.runner_environment=='github-hosted'
-    && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-service.yml@295b27135058a35719bf4462e1888a2bb742d7d7'
+    && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-service.yml@78fe522a2cd72b6f7e2746c15bb731edf8074637'
