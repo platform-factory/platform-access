@@ -149,3 +149,20 @@ spec:
     external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
   role: roles/artifactregistry.reader
   member: principal://iam.googleapis.com/projects/641990866608/locations/global/workloadIdentityPools/pf-b62b8328-sharedprd-platform.svc.id.goog/subject/ns/platform-trivy/sa/trivy-operator
+---
+# Which clusters' signature checkers may download service images, to read the signed build record stored
+# with each one.
+apiVersion: iam.cnrm.cloud.google.com/v1beta1
+kind: IAMPolicyMember
+metadata:
+  name: dev-image-verify
+  namespace: platform-access
+  annotations:
+    cnrm.cloud.google.com/deletion-policy: abandon
+spec:
+  resourceRef:
+    apiVersion: artifactregistry.cnrm.cloud.google.com/v1beta1
+    kind: ArtifactRegistryRepository
+    external: projects/pf-b62b8328-mgmt/locations/us-central1/repositories/workloads
+  role: roles/artifactregistry.reader
+  member: principal://iam.googleapis.com/projects/417042714477/locations/global/workloadIdentityPools/pf-b62b8328-dev-platform.svc.id.goog/subject/ns/platform-signatures/sa/policy-controller-webhook
