@@ -36,6 +36,10 @@ ENVIRONMENTS = {"dev": ["orders"], "staging": ["orders"], "prod": ["orders"],
 SCANNING = {"dev": "417042714477", "staging": "115289428856", "prod": "736503914313",
             "sharednp": "379276399214", "sharedprd": "641990866608"}
 SCANNER = "ns/platform-trivy/sa/trivy-operator"  # its namespace and account in Kubernetes
+# The same for the signature checker, which reads the signed build record that is stored with each image.
+# Only the environments listed here have one.
+VERIFYING = {"dev": "417042714477"}
+VERIFIER = "ns/platform-signatures/sa/policy-controller-webhook"
 
 MANAGEMENT = PREFIX + "-mgmt"
 REGISTRY = f"projects/{MANAGEMENT}/locations/us-central1/repositories/workloads"
@@ -74,6 +78,9 @@ def allowed():
     for env, number in SCANNING.items():
         pool = f"projects/{number}/locations/global/workloadIdentityPools/{PREFIX}-{env}-platform.svc.id.goog"
         yield "images", f"{env}-image-scan", registry, "roles/artifactregistry.reader", f"principal://iam.googleapis.com/{pool}/subject/{SCANNER}"
+    for env, number in VERIFYING.items():
+        pool = f"projects/{number}/locations/global/workloadIdentityPools/{PREFIX}-{env}-platform.svc.id.goog"
+        yield "images", f"{env}-image-verify", registry, "roles/artifactregistry.reader", f"principal://iam.googleapis.com/{pool}/subject/{VERIFIER}"
     yield "images", "publisher-image-push", registry, "roles/artifactregistry.writer", "serviceAccount:" + PUBLISHER
     account = ("iam", "IAMServiceAccount", f"projects/{MANAGEMENT}/serviceAccounts/{PUBLISHER}")
     for repositories in PUBLISHING.values():
@@ -292,6 +299,10 @@ MISTAKES = {
     "the same name in another namespace": (PULL, "/ns/platform-trivy/", "/ns/orders/"),
     "everything in the scanner's cluster": (PULL, "/subject/" + SCANNER, "/*"),
     "another cluster's scanner": (PULL, f"{PREFIX}-dev-platform.svc", f"{PREFIX}-prod-platform.svc"),
+    "another program in the signature checker's cluster": (PULL, "/sa/policy-controller-webhook", "/sa/default"),
+    "the signature checker's name in another namespace": (PULL, "/ns/platform-signatures/", "/ns/orders/"),
+    "everything in the signature checker's cluster": (PULL, "/subject/" + VERIFIER, "/*"),
+    "a signature checker in a cluster that has none": (PULL, "name: dev-image-verify", "name: staging-image-verify"),
     "another project's number": (PULL, "projects/201/", "projects/202/"),
     "every repository": (PULL, "attribute.repository_id/101", "*"),
     "a repository that may not publish": (PULL, "attribute.repository_id/101", "attribute.repository_id/999"),
@@ -362,6 +373,8 @@ def self_test():
     ENVIRONMENTS.update(dev=["orders"], staging=["orders"], prod=["orders"])
     SCANNING.clear()
     SCANNING.update(dev="201", staging="202", prod="203")
+    VERIFYING.clear()
+    VERIFYING.update(dev="201")
     PUBLISHING.clear()
     PUBLISHING.update({"publish-one.yml": {"first": "101"}, "publish-many.yml": {"second": "102", "third": "103"}})
 
