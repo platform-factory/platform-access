@@ -118,7 +118,7 @@ spec:
     && assertion.repository_id=='1495124721'
     && assertion.ref=='refs/heads/main'
     && assertion.event_name=='push'
-    && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-hello-world.yml@295b27135058a35719bf4462e1888a2bb742d7d7'
+    && assertion.job_workflow_ref=='platform-factory/platform-workflows/.github/workflows/publish-hello-world.yml@78fe522a2cd72b6f7e2746c15bb731edf8074637'
     || assertion.repository_owner_id=='310706898'
     && assertion.repository_id in ['1519148160', '1519148286', '1519148423', '1519916100']
     && assertion.ref=='refs/heads/main'
